@@ -1,0 +1,11 @@
+id: EDNS-001
+rfc: "RFC 6891 §6.1.1"
+title: "未知のEDNSオプションは無視されるべき"
+category: edns
+severity: MUST
+query:
+  builder: raw
+  hex_template: "edns-001.tmpl"
+expect:
+  rcode: NOERROR
+  edns_present: true

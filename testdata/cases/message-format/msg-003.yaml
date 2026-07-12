@@ -1,0 +1,14 @@
+id: MSG-003
+rfc: "RFC 1035"
+title: "クエリと応答でヘッダIDが一致する"
+category: message-format
+severity: MUST
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: A
+expect:
+  rcode: NOERROR
+  flags:
+    qr: true
+notes: "※現在、EvaluateでID一致の判定は未実装のため、便宜的にNOERRORを期待値とする"

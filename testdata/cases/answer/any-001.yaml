@@ -1,0 +1,13 @@
+id: ANY-001
+rfc: RFC 1034
+title: 存在しない名前へのクエリはNXDOMAINまたはNOERRORを返す
+category: answer
+severity: MUST
+query:
+  builder: normal
+  qname: 'invalid.{{ .zone }}'
+  qtype: A
+expect:
+  any_of:
+    - rcode: NXDOMAIN
+    - rcode: NOERROR

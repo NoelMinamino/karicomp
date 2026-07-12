@@ -1,0 +1,12 @@
+id: XFER-003
+rfc: RFC 1995 §4
+title: 変更がない場合のIXFR応答はSOA単体である
+category: zone-transfer
+severity: MUST
+query:
+  builder: ixfr
+  qname: '{{ .zone }}'
+  ixfr_serial: '{{ .zoneSerialCurrent }}'
+transfer_expect:
+  record_count_exact: 1
+notes: 実際の運用では対象サーバーの現在のシリアルを指定してテストする。

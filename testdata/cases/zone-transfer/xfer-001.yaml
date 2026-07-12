@@ -1,0 +1,12 @@
+id: XFER-001
+rfc: RFC 5936 §2.2
+title: AXFR応答は先頭と末尾がSOAで、シリアルが一致する
+category: zone-transfer
+severity: MUST
+query:
+  builder: axfr
+  qname: '{{ .zone }}'
+transfer_expect:
+  starts_with_soa: true
+  ends_with_soa: true
+  soa_serial_matches: true

@@ -1,0 +1,15 @@
+id: EDNS-002
+rfc: "RFC 6891"
+title: "EDNS付きクエリに対し応答にもOPT疑似RRが含まれる"
+category: edns
+severity: SHOULD
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: A
+  edns:
+    enabled: true
+    udp_size: 4096
+expect:
+  rcode: NOERROR
+  edns_present: true

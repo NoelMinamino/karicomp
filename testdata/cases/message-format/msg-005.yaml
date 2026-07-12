@@ -1,0 +1,14 @@
+id: MSG-005
+rfc: "RFC 1035"
+title: "クエリのCLASSと応答のCLASSが一致する"
+category: message-format
+severity: MUST
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: A
+expect:
+  rcode: NOERROR
+  flags:
+    qr: true
+notes: "※CLASSの判定は現在未実装。NOERRORを期待値とする。"

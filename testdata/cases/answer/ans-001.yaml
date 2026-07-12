@@ -1,0 +1,14 @@
+id: ANS-001
+rfc: RFC 1034
+title: AレコードのクエリにはAレコードの応答が含まれる
+category: answer
+severity: MUST
+query:
+  builder: normal
+  qname: '{{ .zone }}'
+  qtype: A
+expect:
+  rcode: NOERROR
+  answer_contains:
+    - type: A
+      name: '{{ .zone }}'

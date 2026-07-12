@@ -1,0 +1,13 @@
+id: MSG-001
+rfc: "RFC 1035 §4.1.1"
+title: "クエリのQRビットは0である"
+category: message-format
+severity: MUST
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: A
+expect:
+  rcode: NOERROR
+  flags:
+    qr: true

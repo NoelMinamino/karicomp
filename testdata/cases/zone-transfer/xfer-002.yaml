@@ -1,0 +1,11 @@
+id: XFER-002
+rfc: RFC 5936 §2.3
+title: 許可されていない送信元からのAXFR要求はREFUSEDになる
+category: zone-transfer
+severity: MUST
+query:
+  builder: axfr
+  qname: '{{ .zone }}'
+expect:
+  rcode: REFUSED
+notes: 172.31.15.5でAXFRを許可していないIPから実行するか、テスト内でIPスプーフィング不可のため、サーバー側のACL設定等に依存する。ここでは「REFUSEDが返ること」をMUSTとする。

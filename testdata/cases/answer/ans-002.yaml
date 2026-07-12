@@ -1,0 +1,14 @@
+id: ANS-002
+rfc: RFC 1034
+title: SOAクエリの応答にはSOAレコードが含まれる
+category: answer
+severity: MUST
+query:
+  builder: normal
+  qname: '{{ .zone }}'
+  qtype: SOA
+expect:
+  rcode: NOERROR
+  answer_contains:
+    - type: SOA
+      name: '{{ .zone }}'

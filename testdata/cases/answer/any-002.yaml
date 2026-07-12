@@ -1,0 +1,13 @@
+id: ANY-002
+rfc: RFC 1034
+title: 正常なクエリはSERVFAILやREFUSEDを返さない
+category: answer
+severity: MUST
+query:
+  builder: normal
+  qname: '{{ .zone }}'
+  qtype: A
+expect:
+  none_of:
+    - rcode: SERVFAIL
+    - rcode: REFUSED

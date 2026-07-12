@@ -1,0 +1,14 @@
+id: MSG-004
+rfc: "RFC 1035"
+title: "権威ゾーン内へのクエリでAAビットが立つ"
+category: message-format
+severity: MUST
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: SOA
+expect:
+  rcode: NOERROR
+  flags:
+    aa: true
+notes: "※注意: 対象ゾーンがKariDNSで権威を持っていることが前提となります。"
