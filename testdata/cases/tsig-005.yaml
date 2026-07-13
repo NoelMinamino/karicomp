@@ -1,0 +1,13 @@
+id: TSIG-005
+rfc: "RFC 8945"
+title: "TSIG omitted is valid for normal query"
+category: tsig
+severity: MUST
+requires:
+  - tsig
+query:
+  builder: normal
+  qname: "example.com."
+  qtype: SOA
+expect:
+  rcode: NOERROR

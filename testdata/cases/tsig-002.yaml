@@ -1,0 +1,18 @@
+id: TSIG-002
+rfc: "RFC 8945"
+title: "BADSIG with wrong secret"
+category: tsig
+severity: MUST
+requires:
+  - tsig
+query:
+  builder: normal
+  qname: "example.com."
+  qtype: AXFR
+  tsig:
+    key_name: "{{ .tsigKeyName }}"
+    algorithm: "hmac-sha256"
+    secret: "d3JvbmdzZWNyZXQ="
+expect:
+  rcode: NOTAUTH
+  

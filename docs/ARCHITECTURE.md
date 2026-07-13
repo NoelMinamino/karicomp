@@ -276,8 +276,12 @@ karicomp/
 - **Phase 1（自社用途・基礎固め）**: `internal/sender` を `builder`（normal/raw）と `transport` に分割・昇格させつつ、基本メッセージフォーマット、EDNS、TCP/UDPトランスポート、ゾーン転送/NOTIFYのYAMLテストケースを整備し、KariDNSをCIで継続検証できる状態にする。
   - **Phase 1a（完了）**: リファクタ（builder/transport分割）とYAMLテストケース定義＋Assertion Engineの骨組みを同時並行で進める。対象RFCカテゴリは基本メッセージフォーマット（RFC 1035）とEDNS（RFC 6891）に絞り、重大度はMUST/SHOULDまで区別してレポートに出す（`docs/tasks/phase1a-testcase-engine.md` 参照）。ゾーン転送/NOTIFY、any_of/none_ofのORロジック、DNSSEC/TSIGはPhase 1b以降に回す。
   - **Phase 1b（完了）**: ゾーン転送（AXFR/IXFR, RFC 5936/1995）とNOTIFY（RFC 1996）のテストケース対応。TCP上での複数DNSメッセージのストリーム受信という、Phase 1aにはなかった新しい能力を追加（`docs/tasks/phase1b-zone-transfer.md` 参照）。TSIGによる転送認可、IXFRの差分内容の詳細検証、NOTIFYのリスナーモード（karicomp自身がセカンダリとしてNOTIFYを受信する側になること）はPhase 1c以降に回す。
-  - **Phase 1c（現行マイルストーン）**: `any_of`/`none_of`のORロジック、`answer_contains`によるexpect表現の拡張、`hex_template`ファイル分離を実装する（`docs/tasks/phase1c-expect-extensions.md` 参照）。JSON/HTML/JUnitレポート出力は**当面見送る**方針とした。現状の標準出力（MUST/SHOULD別集計・失敗理由の明示・終了コード連動）はシェルのリダイレクト（`> result.txt`）で十分機械可読性を満たしており、構造化データとして加工する必要が出るのはPhase 3の複数実装比較表を作る段階だと判断したため。
-- **Phase 2（範囲拡張）**: DNSSEC基礎（署名検証まではせず、応答フォーマットの妥当性中心）、TSIGを追加。
+  - **Phase 1c（完了）**: `any_of`/`none_of`のORロジック、`answer_contains`によるexpect表現の拡張、`hex_template`ファイル分離を実装（`docs/tasks/phase1c-expect-extensions.md` 参照）。JSON/HTML/JUnitレポート出力は**当面見送る**方針とした。現状の標準出力（MUST/SHOULD別集計・失敗理由の明示・終了コード連動）はシェルのリダイレクト（`> result.txt`）で十分機械可読性を満たしており、構造化データとして加工する必要が出るのはPhase 3の複数実装比較表を作る段階だと判断したため。
+  - **Phase 1（全体として完了）**: 基本メッセージフォーマット・EDNS・ゾーン転送(AXFR/IXFR)・NOTIFY、計18件のテストケースがKariDNS想定のBIND権威サーバーに対してMUST/SHOULD含め想定通りに動作することを確認済み。初回コミット済み。README整備・RFCカバレッジ表の作成はPhase 3（公開準備）のタイミングにまとめて行う方針とした（Phase 1の間は変更が多く、都度更新するコストが高いため）。
+- **Phase 2（現行マイルストーン・範囲拡張）**: DNSSEC基礎（署名検証まではせず、応答フォーマットの妥当性中心）、TSIGを追加。
+  - **Phase 2a（TSIG機能実装完了、アーキテクチャ修正が現行マイルストーン）**: TSIG（RFC 8945）を先に対応する。単発クエリへの署名・応答検証、BADSIG/BADKEY/BADTIMEのエラーケースに絞る（`docs/tasks/phase2a-tsig.md` 参照）。AXFR/IXFRのメッセージストリームに対するTSIG連続署名（RFC 8945 §5.3.1）はPhase 2bで扱う。
+    - **Phase 2a-fix（現行マイルストーン）**: TSIG実装の検証過程で、(1) Builder層の状態汚染（テストケース間でTSIG設定が意図せず引き継がれる）と、(2) テスト実行環境の前提条件（TSIG必須/任意）を表現・判定する仕組みの欠如、という2つのバグが判明した。実パケットのhexdump比較（独自ツール`dag`による検証）で確定した。YAMLの`requires`フィールドと、オペレーターが対象環境の性質を明示的に宣言する`--capabilities`フラグによるSKIP機構で対応する。修正内容は`docs/tasks/phase2a-fix-state-and-skip.md`参照。
+  - **Phase 2b（次のマイルストーン）**: DNSSEC基礎。署名検証はしない前提で、DNSKEY/RRSIGの応答形式の妥当性に加え、NSEC/NSEC3の応答形式（RFC 4035, 5155）、NSEC3イテレーション制限などの還元ポリシー関連（RFC 9276）まで最初から範囲に含める。TSIGでのAXFR認可との組み合わせ（TSIG署名付きAXFR）もここで扱う。
 - **Phase 3（汎用OSS化準備）**: 自社固有のゾーン名・鍵情報への依存を排除し、テスト対象サーバーを設定ファイルで差し替え可能にする。複数実装（BIND/NSD/Knot/PowerDNS/CoreDNS）に対する回帰テストをサンプルとして用意し、README・RFCカバレッジ表を整備した上で公開する。
 - **Phase 4（コミュニティ運用）**: RFC更新（例: 新しいEDNSオプションのRFC化）への追従、テストケースの外部コントリビューション受け入れ体制の整備。
 

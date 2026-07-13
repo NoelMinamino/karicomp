@@ -3,6 +3,8 @@ rfc: RFC 5936 §2.2
 title: AXFR応答は先頭と末尾がSOAで、シリアルが一致する
 category: zone-transfer
 severity: MUST
+requires:
+  - open-transfer
 query:
   builder: axfr
   qname: '{{ .zone }}'

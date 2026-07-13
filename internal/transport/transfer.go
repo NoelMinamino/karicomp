@@ -75,7 +75,7 @@ receiveLoop:
 		conn.SetReadDeadline(time.Now().Add(timeout))
 		msg, err := conn.ReadMsg()
 		
-		if err != nil {
+		if err != nil && err != dns.ErrAuth {
 			// Check if it's a timeout
 			if netErr, ok := err.(interface{ Timeout() bool }); ok && netErr.Timeout() {
 				res.Status = StatusTimeout

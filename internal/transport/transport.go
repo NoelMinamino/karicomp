@@ -25,6 +25,7 @@ type Response struct {
 	Msg         *dns.Msg
 	DecodeError error
 	RTT         time.Duration
+	TsigStatus  string
 }
 
 // Send sends the payload to the target via the specified protocol.

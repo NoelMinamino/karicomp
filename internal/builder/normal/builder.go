@@ -2,6 +2,8 @@ package normal
 
 import (
 	"fmt"
+	"time"
+
 	"github.com/miekg/dns"
 )
 
@@ -13,6 +15,11 @@ type Config struct {
 	UDPSize     uint16
 	DNSSEC      bool
 	IXFRSerial  uint32 // used for IXFR
+
+	TsigKeyName       string
+	TsigAlgorithm     string
+	TsigSecret        string
+	TsigFudgeOverride *int64
 }
 
 type Builder struct {
@@ -23,8 +30,11 @@ func NewBuilder(cfg Config) *Builder {
 	return &Builder{cfg: cfg}
 }
 
-func (b *Builder) Build() ([]byte, bool, error) {
+func (b *Builder) Build() ([]byte, bool, string, error) {
+	// User Requirement 1: State Pollution Prevention
+	// Generate a completely clean dns.Msg instance for EVERY query to prevent state pollution.
 	msg := new(dns.Msg)
+	msg.Extra = make([]dns.RR, 0)
 	
 	switch b.cfg.BuilderType {
 	case "axfr":
@@ -70,9 +80,41 @@ func (b *Builder) Build() ([]byte, bool, error) {
 		msg.Extra = append(msg.Extra, opt)
 	}
 
-	payload, err := msg.Pack()
-	if err != nil {
-		return nil, false, fmt.Errorf("failed to pack query: %w", err)
+	var payload []byte
+	var err error
+	reqMAC := ""
+
+	if b.cfg.TsigKeyName != "" && b.cfg.TsigSecret != "" {
+		alg := b.cfg.TsigAlgorithm
+		if alg == "" {
+			alg = dns.HmacSHA256
+		} else {
+			alg = dns.Fqdn(alg)
+		}
+		
+		// Create the TSIG record in msg.Extra
+		msg.SetTsig(dns.Fqdn(b.cfg.TsigKeyName), alg, 300, time.Now().Unix())
+
+		// If BADTIME testing is requested via FudgeOverride, overwrite TimeSigned before packing
+		if b.cfg.TsigFudgeOverride != nil {
+			for _, extra := range msg.Extra {
+				if t, ok := extra.(*dns.TSIG); ok {
+					t.TimeSigned = uint64(time.Now().Unix() + *b.cfg.TsigFudgeOverride)
+					break
+				}
+			}
+		}
+
+		payload, reqMAC, err = dns.TsigGenerate(msg, b.cfg.TsigSecret, "", false)
+		if err != nil {
+			return nil, false, "", fmt.Errorf("failed to generate tsig: %w", err)
+		}
+	} else {
+		payload, err = msg.Pack()
+		if err != nil {
+			return nil, false, "", fmt.Errorf("failed to pack query: %w", err)
+		}
 	}
-	return payload, true, nil
+
+	return payload, true, reqMAC, nil
 }

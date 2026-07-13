@@ -31,6 +31,10 @@ func runSendCmd(args []string) error {
 	dnssec := fs.Bool("dnssec", false, "Set DO bit in EDNS0")
 	ixfrSerial := fs.Uint("ixfr-serial", 0, "Serial number for IXFR query")
 	timeoutStr := fs.String("timeout", "2s", "Timeout duration")
+	
+	tsigKey := fs.String("tsig-key", "", "TSIG Key Name")
+	tsigSecret := fs.String("tsig-secret", "", "TSIG Secret (Base64)")
+	tsigAlg := fs.String("tsig-alg", "hmac-sha256", "TSIG Algorithm (default: hmac-sha256)")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -144,7 +148,7 @@ func runSendCmd(args []string) error {
 		}
 
 		b := builder.NewBuilder(cfg)
-		payload, _, err := b.Build()
+		payload, _, _, err := b.Build()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "エラー: クエリ構築に失敗: %v\n", err)
 			os.Exit(1)
@@ -198,6 +202,9 @@ func runSendCmd(args []string) error {
 		EDNS:     *edns,
 		UDPSize:  uint16(*udpSize),
 		DNSSEC:   *dnssec,
+		TsigKeyName:   *tsigKey,
+		TsigSecret:    *tsigSecret,
+		TsigAlgorithm: *tsigAlg,
 	}
 
 	res, err := sender.Send(context.Background(), req)
@@ -225,6 +232,9 @@ func runSendCmd(args []string) error {
 		fmt.Print(res.Msg.String())
 		fmt.Printf("\n--- Summary ---\n")
 		fmt.Printf("RCODE: %s, RTT: %v, Size: %d bytes\n", dns.RcodeToString[res.Msg.Rcode], res.RTT, len(res.RawBytes))
+		if res.TsigStatus != "" && res.TsigStatus != "NO_TSIG" {
+			fmt.Printf("TSIG: %s\n", res.TsigStatus)
+		}
 		
 		var flags []string
 		if res.Msg.MsgHdr.Authoritative {

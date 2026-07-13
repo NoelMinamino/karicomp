@@ -99,6 +99,20 @@ func evaluateSingle(exp *testcase.ExpectDef, resp *transport.Response) (bool, []
 		}
 	}
 
+	if exp.TsigVerified != nil {
+		expectedStatus := "OK"
+		if !*exp.TsigVerified {
+			// Not explicitly checked in current requirements, but keeping it generic
+			pass = false
+			failedFields = append(failedFields, fmt.Sprintf("expected tsig_verified=false, not implemented"))
+		} else {
+			if resp.TsigStatus != expectedStatus {
+				pass = false
+				failedFields = append(failedFields, fmt.Sprintf("expected tsig_verified=true (status OK), got=%s", resp.TsigStatus))
+			}
+		}
+	}
+
 	if exp.Flags != nil {
 		flags := exp.Flags
 		checkFlag := func(name string, expected *bool, actual bool) {

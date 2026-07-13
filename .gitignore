@@ -1,0 +1,13 @@
+# Binaries
+karicomp.exe
+bin/karicomp*
+
+# Temp logs
+*.log
+
+# Temp scripts
+test_*.go
+
+# Docs
+implementation_plan.md
+

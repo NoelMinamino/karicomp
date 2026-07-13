@@ -3,6 +3,8 @@ rfc: RFC 1995 §4
 title: 変更がない場合のIXFR応答はSOA単体である
 category: zone-transfer
 severity: MUST
+requires:
+  - open-transfer
 query:
   builder: ixfr
   qname: '{{ .zone }}'

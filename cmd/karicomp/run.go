@@ -26,6 +26,8 @@ func runRunCmd(args []string) error {
 	casesDir := fs.String("cases", "", "Test cases directory (required)")
 	wireTmplDir := fs.String("wire-templates", "testdata/wire-templates", "Directory for hex_template files")
 	timeoutStr := fs.String("timeout", "2s", "Timeout duration")
+	capabilitiesStr := fs.String("capabilities", "", "Comma-separated list of capabilities (e.g. tsig,open-transfer)")
+	
 	
 	// Parse variables
 	varMap := make(map[string]string)
@@ -57,6 +59,14 @@ func runRunCmd(args []string) error {
 		os.Exit(1)
 	}
 
+	capMap := make(map[string]bool)
+	if *capabilitiesStr != "" {
+		caps := strings.Split(*capabilitiesStr, ",")
+		for _, cap := range caps {
+			capMap[strings.TrimSpace(cap)] = true
+		}
+	}
+
 	loadRes, err := testcase.LoadDir(*casesDir, *wireTmplDir, varMap)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Fatal error loading test cases: %v\n", err)
@@ -80,14 +90,33 @@ func runRunCmd(args []string) error {
 
 	fmt.Printf("Running %d test cases against %s...\n\n", len(loadRes.Cases), *target)
 
-	mustTotal, mustPassed := 0, 0
-	shouldTotal, shouldPassed := 0, 0
+	mustTotal, mustPassed, mustSkipped := 0, 0, 0
+	shouldTotal, shouldPassed, shouldSkipped := 0, 0, 0
 
 	for _, c := range loadRes.Cases {
 		if c.Severity == testcase.SeverityMust {
 			mustTotal++
 		} else if c.Severity == testcase.SeverityShould {
 			shouldTotal++
+		}
+
+		skipReason := ""
+		for _, req := range c.Requires {
+			if !capMap[req] {
+				skipReason = fmt.Sprintf("requires capability: %s", req)
+				break
+			}
+		}
+
+		if skipReason != "" {
+			fmt.Printf("[SKIP] %s (%s) %s %s\n", c.ID, c.Severity, c.RFC, c.Title)
+			fmt.Printf("       -> %s\n", skipReason)
+			if c.Severity == testcase.SeverityMust {
+				mustSkipped++
+			} else if c.Severity == testcase.SeverityShould {
+				shouldSkipped++
+			}
+			continue
 		}
 
 		if c.Query.Builder == "axfr" || c.Query.Builder == "ixfr" {
@@ -108,7 +137,7 @@ func runRunCmd(args []string) error {
 			}
 
 			b := builder.NewBuilder(cfg)
-			payload, _, err := b.Build()
+			payload, _, _, err := b.Build()
 			if err != nil {
 				fmt.Printf("[ERROR] %s (%s) %s %s\n", c.ID, c.Severity, c.RFC, c.Title)
 				fmt.Printf("       -> build failed: %v\n", err)
@@ -146,10 +175,16 @@ func runRunCmd(args []string) error {
 			continue
 		}
 
+		// User Requirement 1: State Pollution Prevention
+		// Ensure sender.Request is completely zeroed before each iteration
 		var req sender.Request
+		req = sender.Request{}
 		req.Target = *target
 		req.Timeout = timeout
-		req.Proto = "udp" // default, maybe configurable later in test case?
+		req.Proto = "udp" // default
+		if c.Query.QType == "AXFR" || c.Query.QType == "IXFR" {
+			req.Proto = "tcp"
+		}
 		
 		if c.Query.Builder == "raw" {
 			hStr := c.Query.Hex
@@ -184,12 +219,21 @@ func runRunCmd(args []string) error {
 			if c.Query.QType == "TXT" { req.QType = 16 }
 			if c.Query.QType == "AAAA" { req.QType = 28 }
 			if c.Query.QType == "OPT" { req.QType = 41 }
+			if c.Query.QType == "AXFR" { req.QType = 252 }
+			if c.Query.QType == "IXFR" { req.QType = 251 }
 			if req.QType == 0 { req.QType = 1 } // default to A if empty/unknown
 
 			if c.Query.EDNS != nil {
 				req.EDNS = c.Query.EDNS.Enabled
 				req.UDPSize = c.Query.EDNS.UDPSize
 				req.DNSSEC = c.Query.EDNS.DNSSEC
+			}
+
+			if c.Query.Tsig != nil {
+				req.TsigKeyName = c.Query.Tsig.KeyName
+				req.TsigAlgorithm = c.Query.Tsig.Algorithm
+				req.TsigSecret = c.Query.Tsig.Secret
+				req.TsigFudgeOverride = c.Query.Tsig.FudgeOverride
 			}
 		}
 
@@ -217,13 +261,17 @@ func runRunCmd(args []string) error {
 	}
 
 	fmt.Printf("\n--- Summary ---\n")
-	fmt.Printf("MUST:   %d/%d passed (%d failed)\n", mustPassed, mustTotal, mustTotal-mustPassed)
-	fmt.Printf("SHOULD: %d/%d passed (%d failed)\n", shouldPassed, shouldTotal, shouldTotal-shouldPassed)
-	fmt.Printf("Total:  %d/%d passed\n", mustPassed+shouldPassed, mustTotal+shouldTotal)
+	fmt.Printf("MUST:   %d passed, %d failed, %d skipped (Total: %d)\n", mustPassed, mustTotal-mustPassed-mustSkipped, mustSkipped, mustTotal)
+	fmt.Printf("SHOULD: %d passed, %d failed, %d skipped (Total: %d)\n", shouldPassed, shouldTotal-shouldPassed-shouldSkipped, shouldSkipped, shouldTotal)
+	fmt.Printf("Total:  %d passed, %d failed, %d skipped (Total: %d)\n", 
+		mustPassed+shouldPassed, 
+		mustTotal+shouldTotal-mustPassed-shouldPassed-mustSkipped-shouldSkipped, 
+		mustSkipped+shouldSkipped, 
+		mustTotal+shouldTotal)
 	
 	fmt.Println()
 
-	if mustPassed < mustTotal {
+	if mustPassed+mustSkipped < mustTotal {
 		fmt.Printf("Exit code: 1 (MUST failure exists)\n")
 		os.Exit(1)
 	}

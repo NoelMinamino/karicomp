@@ -3,6 +3,8 @@ rfc: RFC 1995 §4
 title: サーバーが増分転送に対応しない場合、AXFR相当のフルゾーン転送で応答してよい
 category: zone-transfer
 severity: SHOULD
+requires:
+  - open-transfer
 query:
   builder: ixfr
   qname: '{{ .zone }}'

@@ -1,0 +1,19 @@
+id: TSIG-004
+rfc: "RFC 8945"
+title: "BADTIME with offset"
+category: tsig
+severity: MUST
+requires:
+  - tsig
+query:
+  builder: normal
+  qname: "example.com."
+  qtype: AXFR
+  tsig:
+    key_name: "{{ .tsigKeyName }}"
+    algorithm: "hmac-sha256"
+    secret: "{{ .tsigSecret }}"
+    fudge_override: -86400
+expect:
+  rcode: NOTAUTH
+  

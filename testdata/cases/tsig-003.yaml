@@ -1,0 +1,18 @@
+id: TSIG-003
+rfc: "RFC 8945"
+title: "BADKEY with unknown key"
+category: tsig
+severity: MUST
+requires:
+  - tsig
+query:
+  builder: normal
+  qname: "example.com."
+  qtype: AXFR
+  tsig:
+    key_name: "unknown-key"
+    algorithm: "hmac-sha256"
+    secret: "{{ .tsigSecret }}"
+expect:
+  rcode: NOTAUTH
+  

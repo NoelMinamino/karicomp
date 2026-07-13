@@ -1,0 +1,18 @@
+id: TSIG-AXFR-01
+rfc: "RFC 8945"
+title: "TSIG valid on AXFR single query"
+category: tsig
+severity: MUST
+requires:
+  - tsig
+query:
+  builder: normal
+  qname: "example.com."
+  qtype: AXFR
+  tsig:
+    key_name: "{{ .tsigKeyName }}"
+    algorithm: "hmac-sha256"
+    secret: "{{ .tsigSecret }}"
+expect:
+  rcode: NOERROR
+  tsig_verified: true

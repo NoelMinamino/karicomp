@@ -28,6 +28,7 @@ type Case struct {
 	Query           QueryDef           `yaml:"query"`
 	Expect          ExpectDef          `yaml:"expect"`
 	TransferExpect  *TransferExpectDef `yaml:"transfer_expect"`
+	Requires        []string           `yaml:"requires"`
 	Notes           string             `yaml:"notes"`
 }
 
@@ -39,6 +40,14 @@ type QueryDef struct {
 	Hex         string   `yaml:"hex"`          // for raw builder
 	HexTemplate string   `yaml:"hex_template"` // for raw builder template file
 	IXFRSerial  string   `yaml:"ixfr_serial"`  // for ixfr builder (template evaluated)
+	Tsig        *TsigDef `yaml:"tsig"`
+}
+
+type TsigDef struct {
+	KeyName       string `yaml:"key_name"`
+	Algorithm     string `yaml:"algorithm"`
+	Secret        string `yaml:"secret"`
+	FudgeOverride *int64 `yaml:"fudge_override"`
 }
 
 type EDNSDef struct {
@@ -60,6 +69,7 @@ type ExpectDef struct {
 	AnswerContains []AnswerContainsDef `yaml:"answer_contains"`
 	AnyOf          []ExpectDef         `yaml:"any_of"`
 	NoneOf         []ExpectDef         `yaml:"none_of"`
+	TsigVerified   *bool               `yaml:"tsig_verified"`
 }
 
 type TransferExpectDef struct {
@@ -139,10 +149,10 @@ func LoadDir(dir string, wireTemplatesDir string, vars map[string]string) (*Load
 		}
 		
 		isAnyOrNone := len(c.Expect.AnyOf) > 0 || len(c.Expect.NoneOf) > 0
-		hasPlainExpect := c.Expect.RCode != "" || len(c.Expect.Flags) > 0 || c.Expect.EDNSPresent != nil || len(c.Expect.AnswerContains) > 0
+		hasPlainExpect := c.Expect.RCode != "" || len(c.Expect.Flags) > 0 || c.Expect.EDNSPresent != nil || len(c.Expect.AnswerContains) > 0 || c.Expect.TsigVerified != nil
 		
 		if isAnyOrNone && hasPlainExpect {
-			result.Errors = append(result.Errors, LoadError{File: path, Error: fmt.Errorf("any_of/none_of cannot be mixed with rcode/flags/edns_present/answer_contains in the same block")})
+			result.Errors = append(result.Errors, LoadError{File: path, Error: fmt.Errorf("any_of/none_of cannot be mixed with plain expectations (rcode, flags, tsig_verified, etc) in the same block")})
 			return nil
 		}
 
