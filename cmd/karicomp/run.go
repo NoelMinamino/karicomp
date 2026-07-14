@@ -27,8 +27,8 @@ func runRunCmd(args []string) error {
 	wireTmplDir := fs.String("wire-templates", "testdata/wire-templates", "Directory for hex_template files")
 	timeoutStr := fs.String("timeout", "2s", "Timeout duration")
 	capabilitiesStr := fs.String("capabilities", "", "Comma-separated list of capabilities (e.g. tsig,open-transfer)")
-	
-	
+	showRequest := fs.Bool("show-request", false, "Show hex dump of sent request")
+	showResponse := fs.Bool("show-response", false, "Show hex dump of received response")
 	// Parse variables
 	varMap := make(map[string]string)
 	fs.Func("var", "Variable for template substitution (key=value format, can be specified multiple times)", func(s string) error {
@@ -67,7 +67,7 @@ func runRunCmd(args []string) error {
 		}
 	}
 
-	loadRes, err := testcase.LoadDir(*casesDir, *wireTmplDir, varMap)
+	loadRes, err := testcase.LoadDir(*casesDir, *wireTmplDir, varMap, capMap)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Fatal error loading test cases: %v\n", err)
 		os.Exit(1)
@@ -119,6 +119,11 @@ func runRunCmd(args []string) error {
 			continue
 		}
 
+		if c.MetadataOnly {
+			// Safety net in case capabilities match but it's flagged as metadata only
+			continue
+		}
+
 		if c.Query.Builder == "axfr" || c.Query.Builder == "ixfr" {
 			cfg := builder.Config{
 				BuilderType: c.Query.Builder,
@@ -156,6 +161,15 @@ func runRunCmd(args []string) error {
 				fmt.Printf("[ERROR] %s (%s) %s %s\n", c.ID, c.Severity, c.RFC, c.Title)
 				fmt.Printf("       -> transfer failed: %v\n", err)
 				continue
+			}
+
+			if *showRequest {
+				fmt.Printf("\n--- REQUEST ---\n%s", hex.Dump(payload))
+			}
+			if *showResponse {
+				for i, rawMsg := range res.RawMessages {
+					fmt.Printf("\n--- RESPONSE (message %d/%d) ---\n%s", i+1, res.MessageCount, hex.Dump(rawMsg))
+				}
 			}
 
 			evalRes := assertion.EvaluateTransfer(c, res)
@@ -237,6 +251,13 @@ func runRunCmd(args []string) error {
 			fmt.Printf("[ERROR] %s (%s) %s %s\n", c.ID, c.Severity, c.RFC, c.Title)
 			fmt.Printf("       -> send failed: %v\n", err)
 			continue
+		}
+
+		if *showRequest && resp.ReqRawBytes != nil {
+			fmt.Printf("\n--- REQUEST ---\n%s", hex.Dump(resp.ReqRawBytes))
+		}
+		if *showResponse && resp.RawBytes != nil {
+			fmt.Printf("\n--- RESPONSE ---\n%s", hex.Dump(resp.RawBytes))
 		}
 
 		res := assertion.Evaluate(c, resp)

@@ -78,6 +78,7 @@ func Send(ctx context.Context, req *Request) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
+	res.ReqRawBytes = payload
 
 	if reqMAC != "" && req.TsigSecret != "" && res.RawBytes != nil {
 		verifyBytes := res.RawBytes

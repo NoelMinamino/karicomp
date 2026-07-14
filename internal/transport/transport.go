@@ -22,6 +22,7 @@ type Response struct {
 	Status      ResultStatus
 	Error       error
 	RawBytes    []byte
+	ReqRawBytes []byte
 	Msg         *dns.Msg
 	DecodeError error
 	RTT         time.Duration

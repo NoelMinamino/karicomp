@@ -30,6 +30,7 @@ type Case struct {
 	TransferExpect  *TransferExpectDef `yaml:"transfer_expect"`
 	Requires        []string           `yaml:"requires"`
 	Notes           string             `yaml:"notes"`
+	MetadataOnly    bool               `yaml:"-"`
 }
 
 type QueryDef struct {
@@ -104,7 +105,7 @@ type LoadResult struct {
 // LoadDir reads YAML files from a specified directory recursively.
 // It returns an error *only* if the directory traversal itself fails completely (e.g. dir doesn't exist).
 // Errors encountered while parsing individual YAML files or templates are returned in LoadResult.Errors.
-func LoadDir(dir string, wireTemplatesDir string, vars map[string]string) (*LoadResult, error) {
+func LoadDir(dir string, wireTemplatesDir string, vars map[string]string, capMap map[string]bool) (*LoadResult, error) {
 	result := &LoadResult{}
 
 	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
@@ -122,6 +123,41 @@ func LoadDir(dir string, wireTemplatesDir string, vars map[string]string) (*Load
 		if err != nil {
 			result.Errors = append(result.Errors, LoadError{File: path, Error: fmt.Errorf("read file: %w", err)})
 			return nil
+		}
+
+		type CaseMetadata struct {
+			ID       string   `yaml:"id"`
+			RFC      string   `yaml:"rfc"`
+			Title    string   `yaml:"title"`
+			Category string   `yaml:"category"`
+			Severity Severity `yaml:"severity"`
+			Requires []string `yaml:"requires"`
+		}
+
+		var meta CaseMetadata
+		if err := yaml.Unmarshal(b, &meta); err != nil {
+			// Ignore unmarshal errors here, they will be caught by the full unmarshal later
+		} else {
+			skip := false
+			for _, req := range meta.Requires {
+				if !capMap[req] {
+					skip = true
+					break
+				}
+			}
+			if skip {
+				c := Case{
+					ID:           meta.ID,
+					RFC:          meta.RFC,
+					Title:        meta.Title,
+					Category:     meta.Category,
+					Severity:     meta.Severity,
+					Requires:     meta.Requires,
+					MetadataOnly: true,
+				}
+				result.Cases = append(result.Cases, c)
+				return nil
+			}
 		}
 
 		// Parse as template first.
