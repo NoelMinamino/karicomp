@@ -57,19 +57,29 @@ type EDNSDef struct {
 }
 
 type AnswerContainsDef struct {
-	Type  string `yaml:"type"`
-	Name  string `yaml:"name"`
-	RData string `yaml:"rdata"`
+	Type           string  `yaml:"type"`
+	Name           string  `yaml:"name"`
+	RData          string  `yaml:"rdata"`
+	TypeCovered    string  `yaml:"type_covered"`
+	DnskeyProtocol *uint8  `yaml:"dnskey_protocol"`
+}
+
+type NSEC3ConstraintsDef struct {
+	MaxIterations *uint16 `yaml:"max_iterations"`
+	MaxSaltLength *uint8  `yaml:"max_salt_length"`
+	HashAlgorithm *uint8  `yaml:"hash_algorithm"`
 }
 
 type ExpectDef struct {
-	RCode          string              `yaml:"rcode"`
-	Flags          map[string]*bool    `yaml:"flags"`
-	EDNSPresent    *bool               `yaml:"edns_present"`
-	AnswerContains []AnswerContainsDef `yaml:"answer_contains"`
-	AnyOf          []ExpectDef         `yaml:"any_of"`
-	NoneOf         []ExpectDef         `yaml:"none_of"`
-	TsigVerified   *bool               `yaml:"tsig_verified"`
+	RCode            string                `yaml:"rcode"`
+	Flags            map[string]*bool      `yaml:"flags"`
+	EDNSPresent      *bool                 `yaml:"edns_present"`
+	AnswerContains   []AnswerContainsDef   `yaml:"answer_contains"`
+	AuthorityContains []AnswerContainsDef  `yaml:"authority_contains"`
+	AnyOf            []ExpectDef           `yaml:"any_of"`
+	NoneOf           []ExpectDef           `yaml:"none_of"`
+	TsigVerified     *bool                 `yaml:"tsig_verified"`
+	NSEC3Constraints *NSEC3ConstraintsDef  `yaml:"nsec3_constraints"`
 }
 
 type TransferExpectDef struct {
@@ -149,7 +159,7 @@ func LoadDir(dir string, wireTemplatesDir string, vars map[string]string) (*Load
 		}
 		
 		isAnyOrNone := len(c.Expect.AnyOf) > 0 || len(c.Expect.NoneOf) > 0
-		hasPlainExpect := c.Expect.RCode != "" || len(c.Expect.Flags) > 0 || c.Expect.EDNSPresent != nil || len(c.Expect.AnswerContains) > 0 || c.Expect.TsigVerified != nil
+		hasPlainExpect := c.Expect.RCode != "" || len(c.Expect.Flags) > 0 || c.Expect.EDNSPresent != nil || len(c.Expect.AnswerContains) > 0 || len(c.Expect.AuthorityContains) > 0 || c.Expect.TsigVerified != nil || c.Expect.NSEC3Constraints != nil
 		
 		if isAnyOrNone && hasPlainExpect {
 			result.Errors = append(result.Errors, LoadError{File: path, Error: fmt.Errorf("any_of/none_of cannot be mixed with plain expectations (rcode, flags, tsig_verified, etc) in the same block")})
@@ -187,6 +197,13 @@ func LoadDir(dir string, wireTemplatesDir string, vars map[string]string) (*Load
 				if ac.Type != "" {
 					if _, ok := dns.StringToType[strings.ToUpper(ac.Type)]; !ok {
 						return fmt.Errorf("invalid type in answer_contains: %s", ac.Type)
+					}
+				}
+			}
+			for _, ac := range exp.AuthorityContains {
+				if ac.Type != "" {
+					if _, ok := dns.StringToType[strings.ToUpper(ac.Type)]; !ok {
+						return fmt.Errorf("invalid type in authority_contains: %s", ac.Type)
 					}
 				}
 			}

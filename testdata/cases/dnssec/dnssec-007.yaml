@@ -1,0 +1,17 @@
+﻿id: DNSSEC-007
+rfc: "RFC 9276 §3.1"
+title: "NSEC3のイテレーション数は0が望ましい"
+category: dnssec
+severity: SHOULD
+requires: [dnssec]
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: NSEC3PARAM
+  edns:
+    enabled: true
+    dnssec: true
+expect:
+  rcode: NOERROR
+  nsec3_constraints:
+    max_iterations: 0

@@ -1,0 +1,19 @@
+﻿id: DNSSEC-002
+rfc: "RFC 4034 §2.1.2"
+title: "DNSKEY RRのProtocolフィールドが3である"
+category: dnssec
+severity: MUST
+requires: [dnssec]
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: DNSKEY
+  edns:
+    enabled: true
+    dnssec: true
+expect:
+  rcode: NOERROR
+  answer_contains:
+    - type: DNSKEY
+      name: "{{ .zone }}"
+      dnskey_protocol: 3

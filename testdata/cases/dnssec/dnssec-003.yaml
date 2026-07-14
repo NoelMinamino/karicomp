@@ -1,0 +1,20 @@
+﻿id: DNSSEC-003
+rfc: "RFC 4035 §3.1.1"
+title: "DOビット付きAクエリに対し、A RRSetをカバーするRRSIGが応答に含まれる"
+category: dnssec
+severity: MUST
+requires: [dnssec]
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: A
+  edns:
+    enabled: true
+    dnssec: true
+expect:
+  rcode: NOERROR
+  answer_contains:
+    - type: A
+      name: "{{ .zone }}"
+    - type: RRSIG
+      name: "{{ .zone }}"

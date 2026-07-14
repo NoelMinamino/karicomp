@@ -139,56 +139,117 @@ func evaluateSingle(exp *testcase.ExpectDef, resp *transport.Response) (bool, []
 		}
 	}
 
-	for i, ac := range exp.AnswerContains {
-		found := false
-		targetType := dns.StringToType[strings.ToUpper(ac.Type)]
-		targetName := ""
-		if ac.Name != "" {
-			targetName = dns.Fqdn(ac.Name)
-		}
+	checkContains := func(sectionName string, containsList []testcase.AnswerContainsDef, rrs []dns.RR) {
+		for i, ac := range containsList {
+			found := false
+			targetType := dns.StringToType[strings.ToUpper(ac.Type)]
+			targetName := ""
+			if ac.Name != "" {
+				targetName = dns.Fqdn(ac.Name)
+			}
 
-		for _, rr := range resp.Msg.Answer {
-			if rr.Header().Rrtype != targetType {
-				continue
-			}
-			if targetName != "" && !strings.EqualFold(rr.Header().Name, targetName) {
-				continue
-			}
-			
-			// Compare RData if requested
-			if ac.RData != "" {
-				// miekg/dns provides String() which outputs the whole RR like "example.com. 3600 IN A 127.0.0.1"
-				// For extracting just the RData, we can split by tab/space or utilize string formatting.
-				// A simpler approach that satisfies exact case-insensitive match on normalized representation:
-				// First split off the header part to isolate RData.
-				headerStr := rr.Header().String()
-				fullStr := rr.String()
-				// The RData is typically everything after the header string in the String() representation
-				// if we trim prefixes correctly. Alternatively, many RRs format as <Header>\t<Rdata>.
-				// Let's do a reliable prefix trim if possible, or just split.
-				rdataStr := strings.TrimSpace(strings.TrimPrefix(fullStr, headerStr))
-				
-				// Handle some cases where rr.String() doesn't perfectly prefix-match rr.Header().String() due to formatting differences
-				if len(rdataStr) == len(fullStr) {
-					// Fallback: split by fields. Typically: NAME TTL CLASS TYPE RDATA...
-					fields := strings.Fields(fullStr)
-					if len(fields) > 4 {
-						rdataStr = strings.Join(fields[4:], " ")
+			for _, rr := range rrs {
+				if rr.Header().Rrtype != targetType {
+					continue
+				}
+				if targetName != "" && !strings.EqualFold(rr.Header().Name, targetName) {
+					continue
+				}
+
+				if ac.TypeCovered != "" {
+					rrsig, ok := rr.(*dns.RRSIG)
+					if !ok {
+						continue
+					}
+					expectedTypeCovered := dns.StringToType[strings.ToUpper(ac.TypeCovered)]
+					if rrsig.TypeCovered != expectedTypeCovered {
+						continue
 					}
 				}
 
-				if !strings.EqualFold(rdataStr, ac.RData) {
-					continue
+				if ac.DnskeyProtocol != nil {
+					dnskey, ok := rr.(*dns.DNSKEY)
+					if !ok {
+						continue
+					}
+					if dnskey.Protocol != *ac.DnskeyProtocol {
+						continue
+					}
 				}
+
+				// Compare RData if requested
+				if ac.RData != "" {
+					headerStr := rr.Header().String()
+					fullStr := rr.String()
+					rdataStr := strings.TrimSpace(strings.TrimPrefix(fullStr, headerStr))
+					
+					if len(rdataStr) == len(fullStr) {
+						fields := strings.Fields(fullStr)
+						if len(fields) > 4 {
+							rdataStr = strings.Join(fields[4:], " ")
+						}
+					}
+
+					if !strings.EqualFold(rdataStr, ac.RData) {
+						continue
+					}
+				}
+
+				found = true
+				break
 			}
 
-			found = true
-			break
+			if !found {
+				pass = false
+				failedFields = append(failedFields, fmt.Sprintf("%s_contains[%d]: no matching record found for type=%s name=%s", sectionName, i, ac.Type, ac.Name))
+			}
 		}
+	}
 
-		if !found {
+	checkContains("answer", exp.AnswerContains, resp.Msg.Answer)
+	checkContains("authority", exp.AuthorityContains, resp.Msg.Ns)
+
+	if exp.NSEC3Constraints != nil {
+		foundNSEC3 := false
+		for _, rr := range append(resp.Msg.Answer, resp.Msg.Ns...) {
+			var iterations uint16
+			var saltLength uint8
+			var hashAlg uint8
+
+			switch rec := rr.(type) {
+			case *dns.NSEC3:
+				iterations = rec.Iterations
+				saltLength = rec.SaltLength
+				hashAlg = rec.Hash
+				foundNSEC3 = true
+			case *dns.NSEC3PARAM:
+				iterations = rec.Iterations
+				saltLength = rec.SaltLength
+				hashAlg = rec.Hash
+				foundNSEC3 = true
+			default:
+				continue
+			}
+
+			if foundNSEC3 {
+				if exp.NSEC3Constraints.MaxIterations != nil && iterations > *exp.NSEC3Constraints.MaxIterations {
+					pass = false
+					failedFields = append(failedFields, fmt.Sprintf("NSEC3/NSEC3PARAM Iterations=%d exceeds max %d", iterations, *exp.NSEC3Constraints.MaxIterations))
+				}
+				if exp.NSEC3Constraints.MaxSaltLength != nil && saltLength > *exp.NSEC3Constraints.MaxSaltLength {
+					pass = false
+					failedFields = append(failedFields, fmt.Sprintf("NSEC3/NSEC3PARAM SaltLength=%d exceeds max %d", saltLength, *exp.NSEC3Constraints.MaxSaltLength))
+				}
+				if exp.NSEC3Constraints.HashAlgorithm != nil && hashAlg != *exp.NSEC3Constraints.HashAlgorithm {
+					pass = false
+					failedFields = append(failedFields, fmt.Sprintf("NSEC3/NSEC3PARAM HashAlgorithm=%d differs from expected %d", hashAlg, *exp.NSEC3Constraints.HashAlgorithm))
+				}
+				break
+			}
+		}
+		if !foundNSEC3 {
 			pass = false
-			failedFields = append(failedFields, fmt.Sprintf("answer_contains[%d]: no matching record found for type=%s name=%s rdata=%s", i, ac.Type, ac.Name, ac.RData))
+			failedFields = append(failedFields, "NSEC3 or NSEC3PARAM record not found for constraints evaluation")
 		}
 	}
 

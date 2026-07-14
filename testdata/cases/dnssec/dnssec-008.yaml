@@ -1,0 +1,17 @@
+﻿id: DNSSEC-008
+rfc: "RFC 9276 §3.2"
+title: "NSEC3のソルト長が0であることが望ましい"
+category: dnssec
+severity: SHOULD
+requires: [dnssec]
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: NSEC3PARAM
+  edns:
+    enabled: true
+    dnssec: true
+expect:
+  rcode: NOERROR
+  nsec3_constraints:
+    max_salt_length: 0

@@ -1,0 +1,17 @@
+﻿id: DNSSEC-005
+rfc: "RFC 5155 §7.2.2"
+title: "存在しない名前へのDOビット付きクエリで、NXDOMAINを証明するNSEC3レコードが応答に含まれる"
+category: dnssec
+severity: MUST
+requires: [dnssec]
+query:
+  builder: normal
+  qname: "nonexistent.{{ .zone }}"
+  qtype: A
+  edns:
+    enabled: true
+    dnssec: true
+expect:
+  rcode: NXDOMAIN
+  authority_contains:
+    - type: NSEC3

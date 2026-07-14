@@ -1,0 +1,17 @@
+﻿id: DNSSEC-006
+rfc: "RFC 5155 §4.1.3"
+title: "NSEC3PARAMのハッシュアルゴリズムが1（SHA-1）である"
+category: dnssec
+severity: MUST
+requires: [dnssec]
+query:
+  builder: normal
+  qname: "{{ .zone }}"
+  qtype: NSEC3PARAM
+  edns:
+    enabled: true
+    dnssec: true
+expect:
+  rcode: NOERROR
+  nsec3_constraints:
+    hash_algorithm: 1

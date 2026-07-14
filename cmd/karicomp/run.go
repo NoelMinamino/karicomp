@@ -211,16 +211,11 @@ func runRunCmd(args []string) error {
 			}
 			
 			// Simple mapping for QType
-			if c.Query.QType == "A" { req.QType = 1 }
-			if c.Query.QType == "NS" { req.QType = 2 }
-			if c.Query.QType == "CNAME" { req.QType = 5 }
-			if c.Query.QType == "SOA" { req.QType = 6 }
-			if c.Query.QType == "MX" { req.QType = 15 }
-			if c.Query.QType == "TXT" { req.QType = 16 }
-			if c.Query.QType == "AAAA" { req.QType = 28 }
-			if c.Query.QType == "OPT" { req.QType = 41 }
-			if c.Query.QType == "AXFR" { req.QType = 252 }
-			if c.Query.QType == "IXFR" { req.QType = 251 }
+			if c.Query.QType != "" {
+				if t, ok := dns.StringToType[strings.ToUpper(c.Query.QType)]; ok {
+					req.QType = t
+				}
+			}
 			if req.QType == 0 { req.QType = 1 } // default to A if empty/unknown
 
 			if c.Query.EDNS != nil {
